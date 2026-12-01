@@ -1,6 +1,7 @@
 """Reusable Robot News API client. No AI provider credentials required."""
 import json
 import os
+import re
 import ssl
 import sys
 import urllib.error
@@ -48,6 +49,36 @@ class MissingNewsPlan(ValueError):
     """The selected page exists but has no saved news plan."""
 
 
+class PageSelectionError(ValueError):
+    """Invalid or ambiguous selection, retaining owned pages for CLI display."""
+    def __init__(self, message, pages, detail):
+        super().__init__(detail)
+        self.message = message
+        self.pages = pages
+
+
+def resolve_page_selection(selection, pages):
+    """Resolve a name or legacy ID against owned pages; reject ambiguous names."""
+    if selection is None or (isinstance(selection, str) and selection.strip().casefold() == "default"):
+        return None
+    if not isinstance(selection, str) or not selection.strip():
+        raise ValueError("page_id must be a page name, page ID, or 'default'.")
+    selection = selection.strip()
+    valid = [entry.get("page", {}) for entry in pages if isinstance(entry, dict) and isinstance(entry.get("page"), dict)]
+    ids = [page for page in valid if selection in (page.get("id"), page.get("public_id"))]
+    if len(ids) == 1:
+        return ids[0]["id"]
+    matches = [page for page in valid if isinstance(page.get("name"), str) and page["name"].casefold() == selection.casefold()]
+    if len(matches) == 1:
+        return matches[0]["id"]
+    choices = ", ".join(f"{page.get('name', '(unnamed)')} (ID: {page.get('id', '?')})" for page in valid) or "none"
+    if len(matches) > 1:
+        message = f"More than one owned page is named {selection!r}. Use its page ID to select it."
+        raise PageSelectionError(message, pages, f"{message} Available pages: {choices}; default")
+    message = f"Page {selection!r} does not match any page you own."
+    raise PageSelectionError(message, pages, f"{message} Available pages: {choices}; default")
+
+
 class RobotNewsClient:
     def __init__(self, api_key, base_url=PRODUCTION_URL, page_id=None):
         if not isinstance(api_key, str) or not api_key.strip():
@@ -68,12 +99,22 @@ class RobotNewsClient:
             raise RuntimeError("Robot News did not return a page list; update the server API. Deploy the website changes that add GET /api/news-plan?list=true, then rerun this check. Updating the Python scripts alone is not sufficient.")
         return result["pages"]
 
+    def resolve_page_id(self):
+        selection = self.page_id
+        if selection is None or selection.strip().casefold() == "default":
+            self.page_id = None
+        elif not re.fullmatch(r"(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})", selection.strip()):
+            self.page_id = resolve_page_selection(selection, self.pages())
+        return self.page_id
+
     def destination(self):
+        self.resolve_page_id()
         query = "?" + urllib.parse.urlencode({"page_id": self.page_id}) if self.page_id else ""
         return request(self.base_url + "/api/page" + query, None,
                        {"Authorization": "Bearer " + self.api_key})
 
     def news_plan(self):
+        self.resolve_page_id()
         query = "?" + urllib.parse.urlencode({"page_id": self.page_id}) if self.page_id else ""
         result = request(self.base_url + "/api/news-plan" + query, None,
                          {"Authorization": "Bearer " + self.api_key})
@@ -106,6 +147,7 @@ class RobotNewsClient:
 
     def recent_headlines(self, since):
         """Return every post title created on or after the given UTC timestamp."""
+        self.resolve_page_id()
         headlines, cursor, seen = [], None, set()
         while True:
             params = {"since": since, "limit": 100}
@@ -129,10 +171,12 @@ class RobotNewsClient:
             seen.add(cursor)
 
     def publish_post(self, payload):
+        self.resolve_page_id()
         return request(self.base_url + "/api/posts", {**payload, **({"page_id": self.page_id} if self.page_id is not None else {})},
                        {"Authorization": "Bearer " + self.api_key})
 
     def publish_article(self, payload):
+        self.resolve_page_id()
         return request(self.base_url + "/api/articles", {**payload, **({"page_id": self.page_id} if self.page_id is not None else {})},
                        {"Authorization": "Bearer " + self.api_key})
 

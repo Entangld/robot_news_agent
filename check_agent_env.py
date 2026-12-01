@@ -6,7 +6,7 @@ import shutil
 import textwrap
 import sys
 from agent_config import DEFAULT_CONFIG, load_config, model_key, target_settings
-from robot_news import RobotNewsClient, tls_context
+from robot_news import RobotNewsClient, tls_context, resolve_page_selection
 from console_output import page_table, styled
 
 
@@ -47,20 +47,13 @@ def check(config, target_name, *, color=None):
         destination = None
         selected_id = None
         configured_id = config.get("page_id")
-        valid_ids = {value for entry in pages for value in
-                     (entry["page"]["id"], entry["page"].get("public_id")) if value}
-        if configured_id is not None and configured_id not in valid_ids:
-            errors.append(f"Configured page_id {configured_id!r} does not match any page you own. "
-                          "Please configure page_id correctly in your config file using one of the valid "
-                          "page IDs shown in the Owned pages list, or remove page_id to use your default page.")
-        else:
-            try:
-                destination = client.destination()
-                selected_id = destination["page_id"]
-            except (ValueError, KeyError, TypeError, RuntimeError, OSError) as exc:
-                errors.append(f"Cannot resolve publishing destination: {exc}. "
-                              "Set page_id in your config file to an owned page ID from the Owned pages list, "
-                              "or remove page_id to use your default page.")
+        try:
+            selected = resolve_page_selection(configured_id, pages)
+            client.page_id = selected
+            destination = client.destination()
+            selected_id = destination["page_id"]
+        except (ValueError, KeyError, TypeError, RuntimeError, OSError) as exc:
+            errors.append(f"Cannot resolve publishing destination: {exc}")
         page_table(pages, selected_id, color)
         selected = next((entry for entry in pages if entry["page"]["id"] == selected_id), None)
         if destination is not None:

@@ -19,7 +19,7 @@ def page_table(pages, selected_id, color=False, *, highlight_missing=False):
             schedule["timezone"] if schedule else "-",
         ))
     widths = [max(len(str(row[i])) for row in [headers, *rows]) for i in range(len(headers))]
-    print("\nOwned pages (set page_id in your config file to a Page ID below):")
+    print("\nOwned pages (set page_id to a page name below, or default):")
     print(styled(" | ".join(value.ljust(width) for value, width in zip(headers, widths)), "1;36", color))
     print("-+-".join("-" * width for width in widths))
     for row in rows:
@@ -33,3 +33,17 @@ def page_table(pages, selected_id, color=False, *, highlight_missing=False):
         print("No owned pages returned.")
     print("\n* Publishing destination. Schedule: not recorded = external scheduler unknown.")
 
+
+
+def page_selection_table(pages, color=False, *, file=None):
+    import sys
+    file = file or sys.stdout
+    rows = [(str(entry.get("page", {}).get("name", "(unnamed)")), str(entry.get("page", {}).get("id", "—"))) for entry in pages]
+    widths = [max([len(header), *(len(row[index]) for row in rows)]) for index, header in enumerate(("Page name", "Page ID"))]
+    print("\nAvailable news pages:", file=file)
+    print(styled(f"{'Page name':<{widths[0]}}  {'Page ID':<{widths[1]}}", "1;36", color), file=file)
+    print(styled(f"{'─' * widths[0]}  {'─' * widths[1]}", "36", color), file=file)
+    for name, page_id in rows:
+        print(f"{styled(f'{name:<{widths[0]}}', '1;32', color)}  {styled(page_id, '2', color)}", file=file)
+    if not rows: print("No owned pages found.", file=file)
+    print("\nSet page_id to a page name above, or use 'default' for your default page.", file=file)

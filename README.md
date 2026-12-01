@@ -18,11 +18,11 @@ The default config is always `config.json` beside the scripts, including when
 invoked from another working directory. Relative `--config` paths and draft/output
 paths are resolved from your working directory. Production is the default.
 
-Select the provider and exact model ID in `config.json`: use `"provider": "openai"` for OpenAI, `"provider": "anthropic"` for Claude, or `"provider": "gemini"` for Gemini, together with `"model": "YOUR_MODEL_ID"`. Choose a model available to your account with web-search support. These settings apply to all topics in the saved plan. For one run, `--provider PROVIDER --model MODEL_ID` overrides the selection for all selected topics. Each topic uses its selected model for both research and writing.
+Select the provider and exact model ID in `config.json`: use `"provider": "openai"` for OpenAI, `"provider": "anthropic"` for Claude, `"provider": "gemini"` for Gemini, or `"provider": "deepseek"` for DeepSeek, together with `"model": "YOUR_MODEL_ID"`. Choose a model available to your account with web-search support. These settings apply to all topics in the saved plan. For one run, `--provider PROVIDER --model MODEL_ID` overrides the selection for all selected topics. Each topic uses its selected model for both research and writing.
 
 Start with `python3 get_started.py` for a formatted walkthrough: configure models and save a news plan in Robot News, set environment variables on macOS/Linux or Windows, then run the checker before the agent. The guide only prints instructions and defaults to production and `config.json`. It uses configured environment-variable names and shows guidance even when the config is missing. Colors are enabled in terminals; use `--no-color` or `NO_COLOR` to disable them. Then run `python3 check_agent_env.py` to validate your environment.
 
-`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, and `GEMINI_API_KEY` hold the corresponding provider's secret API key; only the selected provider requires a key. `model_api_key_env` can map these providers to other variable names. `ROBOT_NEWS_API_KEY` contains your Robot News account API key. The script maps publishing destinations internally; no `targets` section is needed in the config. Account keys have the form `wob_` followed by 64 hexadecimal characters.
+`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, and `DEEPSEEK_API_KEY` hold the corresponding provider's secret API key; only the selected provider requires a key. `model_api_key_env` can map these providers to other variable names. `ROBOT_NEWS_API_KEY` contains your Robot News account API key. The script maps publishing destinations internally; no `targets` section is needed in the config. Account keys have the form `wob_` followed by 64 hexadecimal characters.
 
 On macOS/Linux with zsh or bash, run `export NAME='actual-key'` in the terminal used for the agent. For future sessions, add these commands to `~/.zshrc` for zsh or `~/.bashrc` for bash and open a new terminal. For fish, use `set -gx NAME 'actual-key'` and persist it in `~/.config/fish/config.fish`. On Windows, use PowerShell's `$env:NAME = 'actual-key'` for the current session. To persist keys on Windows, open “Edit environment variables for your account,” add User variables, and open a new terminal. Replace `NAME` with the configured variable name. Never put actual keys in JSON or commit them to Git.
 
@@ -58,7 +58,8 @@ The scripts use `config.json` and the `production` target by default when run fr
 "model_api_key_env": {
   "openai": "OPENAI_API_KEY",
   "anthropic": "ANTHROPIC_API_KEY",
-  "gemini": "GEMINI_API_KEY"
+  "gemini": "GEMINI_API_KEY",
+  "deepseek": "DEEPSEEK_API_KEY"
 }
 ```
 
@@ -102,7 +103,7 @@ python3 news_agent.py --publish
 
 Omit `--publish` to save drafts. Select topics from the saved plan with repeated `--topic "Topic name"`. Override the research and writing provider and model together with `--provider anthropic --model YOUR_CLAUDE_MODEL` or `--provider gemini --model YOUR_GEMINI_MODEL`. Rerun the checker after changing configured providers. For CLI model overrides, configure the corresponding provider in JSON before checking if you want it included in the readiness check.
 
-Before researching, the agent fetches every post published on your page in the previous 24 hours and provides only their titles to the research model to help avoid duplicate stories. This also happens when saving drafts, so the account API key and a working connection are required. The model performs the comparison, so duplicate avoidance is not guaranteed. Each topic uses two text-model stages. First, a web-search call selects significant headlines within the previous 24 hours in UTC. It returns a structured headlines array, including verified publication timestamps and source URLs. An empty array skips the topic immediately, with no writing or publication call. Headlines outside the window are filtered out. Second, the writing call creates one article from the accepted headlines and your style instructions. `--publish` sends it to `/api/articles`. Without that flag, generation still uses billable model/search APIs, but saves the payload locally. The script skips topics with no reported recent developments. Search citations must be present, and article sources must match those search results. This validates provenance, while factual accuracy and freshness still depend on the provider and model.
+Before researching, the agent fetches every post published on your page in the previous 7 days and provides only their titles to the research model to help avoid duplicate stories. This also happens when saving drafts, so the account API key and a working connection are required. The model performs the comparison, so duplicate avoidance is not guaranteed. Each topic uses two text-model stages. First, a web-search call selects significant headlines within the previous 7 days in UTC. It returns a structured headlines array, including verified publication timestamps and source URLs. An empty array skips the topic immediately, with no writing or publication call. Headlines outside the window are filtered out. Second, the writing call creates one article from the accepted headlines and your style instructions. `--publish` sends it to `/api/articles`. Without that flag, generation still uses billable model/search APIs, but saves the payload locally. The script skips topics with no reported recent developments. Search citations must be present, and article sources must match those search results. This validates provenance, while factual accuracy and freshness still depend on the provider and model.
 
 Configuration
 
@@ -165,7 +166,7 @@ client.publish_article({
 
 Generate an account API key on the website through Connect with Python Agent. Set `ROBOT_NEWS_API_KEY` to this key. One key can read and publish to all your pages, including private pages. Replacing it revokes previous account and page keys. Older page keys retain access only to their original page until revoked.
 
-Every account has a private default page bearing the user’s name. Omit `page_id` from `config.json` to publish there. Set `"page_id": "YOUR_PAGE_ID"` to choose another page you own. Copy its ID from Account or Page settings. The history check and connection test use that same destination.
+Set `"page_id": "default"` in `config.json` for your default page, or use the name of an owned page, such as `"page_id": "Space News"`. Names match case-insensitively. The agent resolves the name to its page ID using the owned-pages API. Omitting `page_id` still selects the default page, and existing UUIDs and public IDs continue to work. If a name is missing or ambiguous, available names and IDs are listed; use an ID to disambiguate duplicate names. `default` is reserved for the default page. The history check and connection test use that same destination.
 
 Run `python3 check_agent_env.py` to discover page IDs. Add `"page_id": "YOUR_PAGE_ID"` alongside `provider` and `model` in `config.json` to select a page. The agent uses only that page’s saved plan and publishes to that page; it does not choose a page based on topics or schedule status.
 
@@ -242,3 +243,92 @@ python news_agent.py --create-plan news-plan.json --show-plan
 ```
 
 Use the same `--config` and `--target` as your original command. `--create-plan` requires all plan fields and fails if a plan already exists; use `--update-plan-from-json` for an existing plan. These two write options cannot be combined. A JSON page ID must match the selected page. Creation uses only the Robot News account key and does not schedule recurring runs.
+
+## Local cost estimates
+
+Install the agent requirements, then fetch the community-maintained model price
+catalog into a local SQLite database:
+
+```sh
+python3 -m pip install -r news_agent_scripts/requirements.txt
+python3 news_agent_scripts/update_pricing.py
+```
+
+The updater loads the LiteLLM public model catalog for OpenAI, Anthropic, Gemini
+and DeepSeek. It stores available standard token and search rates with their
+source metadata and fetch time. The catalog is not an official billing API and
+may omit or lag model and tool prices; verify it against provider pricing. DeepSeek generation is supported with `DEEPSEEK_API_KEY`. DeepSeek peak/off-peak pricing depends on Chinese public holidays, so its cost is reported as unknown until those rates can be determined reliably. Run the updater again to refresh prices.
+
+The database defaults to `news_agent_scripts/db/news-costs.sqlite3`; set
+`ROBOT_NEWS_COST_DB` to use another path. The updater also accepts `--db`.
+Each completed provider response is recorded with token usage and the price
+snapshot used. After a research run the agent displays its estimated cost and
+the average cost per published article across complete-cost runs. Costs from
+complete runs that published nothing are included in the average; runs with
+unknown cost are excluded and counted in the output. Existing articles or runs
+before tracking are not included. These are local estimates, not invoices.
+
+Unreported usage, missing model/search rates, certain long-context tiers and
+failed requests can make a run incomplete. Gemini shared free allowances and
+account-specific discounts are not tracked, so list-rate search estimates may
+exceed actual billing. Anthropic continuation calls are recorded individually.
+If a request fails before returning usage, its cost can be unknown. Failed runs
+are still saved with any known subtotal. The database contains usage and pricing
+metadata, not prompts, API keys or article text.
+
+### DeepSeek
+
+Set `DEEPSEEK_API_KEY` in your environment, then select `"provider": "deepseek"`
+and a supported model such as `"deepseek-flash"` or `"deepseek-v4-pro"` in
+`news_agent_scripts/config.json`. For one run, use:
+
+```sh
+python3 news_agent_scripts/news_agent.py --provider deepseek --model deepseek-flash
+```
+
+Research uses DeepSeek's server-side web tools, and writing uses its Responses
+API. Returned source evidence is still checked before an article is written.
+DeepSeek API usage requires a funded account; server-side search availability
+and rates are governed by DeepSeek.
+
+## Local run logs
+
+Each agent invocation writes timestamped milestones and failures to the local
+SQLite database in `db/news-costs.sqlite3`, alongside model usage and costs.
+To show the latest 10 runs, or a different number, run:
+
+```sh
+python3 run_logs.py
+python3 run_logs.py --limit 25
+```
+
+Logs include topic names and published article titles, so keep the database private.
+Console output uses colors on interactive terminals; `--no-color` or `NO_COLOR`
+disables them. Cron and redirected output do not use terminal colors.
+
+## Create a cron schedule from a news plan
+
+On Linux or macOS, create a private shell file containing exported
+`ROBOT_NEWS_API_KEY` and the selected provider key. Load it in the current shell
+first so setup can fetch your saved plan. For example, from this directory:
+
+```sh
+source /absolute/path/to/private-agent-env.sh
+python3 setup_cron.py --env-file /absolute/path/to/private-agent-env.sh --dry-run
+python3 setup_cron.py --env-file /absolute/path/to/private-agent-env.sh
+```
+
+The second command installs or replaces one marked entry in the current OS user's
+crontab. It does not modify other entries. Use `--config /absolute/path/config.json`
+and `--target localhost` if needed; set `page_id` in the config to a page name or `default`, or use `--page-id "Space News"`. The cron job is pinned to the resolved page ID when installed.
+The env file is sourced on every tick; it must be readable by the cron user and
+should be accessible only to that user. API keys are not embedded in the crontab.
+
+The cron trigger checks once per minute and runs `news_agent.py --publish` at
+elapsed intervals from the saved plan. Its first run is due one interval after
+setup. A lock prevents overlapping runs for that page, and missed intervals are
+not replayed. The plan timezone is validated and recorded; because intervals are
+elapsed minutes, they do not depend on local wall-clock or daylight-saving time.
+Changing the plan's frequency requires rerunning setup. Setup does not create a
+Robot News host schedule record. Use `crontab -e` to remove the line marked
+`# robot-news:<id>` when no longer needed.

@@ -4,6 +4,8 @@
   "model_api_key_env": {
     "openai": "OPENAI_API_KEY",
     "anthropic": "ANTHROPIC_API_KEY",
-    "gemini": "GEMINI_API_KEY"
-  }
+    "gemini": "GEMINI_API_KEY",
+    "deepseek": "DEEPSEEK_API_KEY"
+  },
+  "page_id": "default"
 }

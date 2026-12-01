@@ -13,6 +13,7 @@ MODEL_KEY_ENVS = {
     "openai": "OPENAI_API_KEY",
     "anthropic": "ANTHROPIC_API_KEY",
     "gemini": "GEMINI_API_KEY",
+    "deepseek": "DEEPSEEK_API_KEY",
 }
 
 
@@ -40,7 +41,7 @@ def load_config(path):
 
 def model_key(provider, references):
     if provider not in MODEL_KEY_ENVS:
-        raise ValueError("Provider must be openai, anthropic or gemini")
+        raise ValueError("Provider must be openai, anthropic, gemini or deepseek")
     return environment_value((references or {}).get(provider, MODEL_KEY_ENVS[provider]))
 
 
