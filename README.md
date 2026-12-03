@@ -276,6 +276,25 @@ If a request fails before returning usage, its cost can be unknown. Failed runs
 are still saved with any known subtotal. The database contains usage and pricing
 metadata, not prompts, API keys or article text.
 
+Use the local report to see the last 24 hours, a calendar day, and a current
+month estimate:
+
+```sh
+python3 news_agent_scripts/show_costs.py
+python3 news_agent_scripts/show_costs.py --yesterday --timezone Asia/Kolkata
+python3 news_agent_scripts/show_costs.py --date 2026-12-01 --timezone America/New_York
+python3 news_agent_scripts/show_costs.py --db /path/to/news-costs.sqlite3 --no-color
+```
+
+Calendar periods use UTC unless `--timezone` is supplied. Runs are attributed
+to their start time; active and incomplete runs show known subtotals and are
+counted separately. The full-month projection extrapolates the current month's
+known costs by elapsed time; it does not predict usage changes or include
+unknown costs. The selected day does not change the month being projected. The
+report covers only locally tracked Python agent usage, not MCP hosts, web test
+runs, costs before tracking began, or provider invoices. ANSI colors are used
+only for a terminal and can also be disabled with `NO_COLOR`.
+
 ### DeepSeek
 
 Set `DEEPSEEK_API_KEY` in your environment, then select `"provider": "deepseek"`
@@ -327,8 +346,23 @@ should be accessible only to that user. API keys are not embedded in the crontab
 The cron trigger checks once per minute and runs `news_agent.py --publish` at
 elapsed intervals from the saved plan. Its first run is due one interval after
 setup. A lock prevents overlapping runs for that page, and missed intervals are
-not replayed. The plan timezone is validated and recorded; because intervals are
+not replayed. The plan timezone is recorded for reference; because intervals are
 elapsed minutes, they do not depend on local wall-clock or daylight-saving time.
 Changing the plan's frequency requires rerunning setup. Setup does not create a
-Robot News host schedule record. Use `crontab -e` to remove the line marked
-`# robot-news:<id>` when no longer needed.
+Robot News host schedule record.
+
+To stop a local cron schedule, from this directory run:
+
+```sh
+python3 stop_cron.py --list
+python3 stop_cron.py --job-id <job-id> --dry-run
+python3 stop_cron.py --job-id <job-id>
+```
+
+If exactly one Robot News cron entry is installed, `python3 stop_cron.py` stops
+it without a job ID. When several are installed, choose one using `--list` and
+`--job-id`. The script changes only matching Robot News entries for the current
+OS user and removes the corresponding local `cron_jobs` record after updating
+the crontab. Use the same `ROBOT_NEWS_COST_DB` or `--db` path used by setup to
+remove that local record. A run already in progress may finish; stopping cron
+does not cancel it or change any Robot News host schedule report.
