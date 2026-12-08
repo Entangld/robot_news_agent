@@ -286,6 +286,16 @@ python3 news_agent_scripts/show_costs.py --date 2026-12-01 --timezone America/Ne
 python3 news_agent_scripts/show_costs.py --db /path/to/news-costs.sqlite3 --no-color
 ```
 
+To see recorded input, non-reasoning output, reasoning, and total tokens for each Python agent run:
+
+```sh
+python3 news_agent_scripts/show_tokens.py
+python3 news_agent_scripts/show_tokens.py --db /path/to/news-costs.sqlite3 --no-color
+```
+
+A dash means the provider did not report that breakdown; an asterisk marks a partial subtotal. Reasoning is included in total only once.
+
+
 Calendar periods use UTC unless `--timezone` is supplied. Runs are attributed
 to their start time; active and incomplete runs show known subtotals and are
 counted separately. The full-month projection extrapolates the current month's
