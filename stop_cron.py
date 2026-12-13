@@ -44,6 +44,8 @@ def stop_job(job_id, crontab, db_path, dry_run=False):
     if db_path.is_file():
         try:
             with sqlite3.connect(db_path.resolve().as_uri() + "?mode=rw", uri=True) as db:
+                if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cron_schedules'").fetchone():
+                    db.execute("DELETE FROM cron_schedules WHERE job_id=?", (job_id,))
                 db.execute("DELETE FROM cron_jobs WHERE id=?", (job_id,))
         except sqlite3.Error as exc:
             raise RuntimeError(f"Cron entry was removed, but the local schedule record could not be deleted: {exc}") from exc

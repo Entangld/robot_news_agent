@@ -164,7 +164,7 @@ client.publish_article({
 
 ## Account keys and page selection
 
-Generate an account API key on the website through Connect with Python Agent. Set `ROBOT_NEWS_API_KEY` to this key. One key can read and publish to all your pages, including private pages. Replacing it revokes previous account and page keys. Older page keys retain access only to their original page until revoked.
+Generate an account API key on the website through Connect with Python Agent. Set `ROBOT_NEWS_API_KEY` to this key. One key can read and publish to all your pages. Replacing it revokes previous account and page keys. Older page keys retain access only to their original page until revoked.
 
 Set `"page_id": "default"` in `config.json` for your default page, or use the name of an owned page, such as `"page_id": "Space News"`. Names match case-insensitively. The agent resolves the name to its page ID using the owned-pages API. Omitting `page_id` still selects the default page, and existing UUIDs and public IDs continue to work. If a name is missing or ambiguous, available names and IDs are listed; use an ID to disambiguate duplicate names. `default` is reserved for the default page. The history check and connection test use that same destination.
 
@@ -353,13 +353,22 @@ and `--target localhost` if needed; set `page_id` in the config to a page name o
 The env file is sourced on every tick; it must be readable by the cron user and
 should be accessible only to that user. API keys are not embedded in the crontab.
 
-The cron trigger checks once per minute and runs `news_agent.py --publish` at
-elapsed intervals from the saved plan. Its first run is due one interval after
-setup. A lock prevents overlapping runs for that page, and missed intervals are
-not replayed. The plan timezone is recorded for reference; because intervals are
-elapsed minutes, they do not depend on local wall-clock or daylight-saving time.
-Changing the plan's frequency requires rerunning setup. Setup does not create a
-Robot News host schedule record.
+The cron trigger checks once per minute. For plans with a VEVENT in
+`schedule_rrules`, it evaluates the saved DTSTART and RRULE in the specified
+timezone, including BYSETPOS, COUNT and UNTIL. One-time DTSTART-only events are
+also supported. Install the dependencies in `requirements.txt` before setup.
+Only one DTSTART and one RRULE are supported; other VEVENT properties, including
+RDATE and EXDATE, and sub-minute schedules are rejected rather than ignored.
+For wall-clock rules without DTSTART, the installation time is used as the
+starting point; fixed hourly/minutely intervals and COUNT require DTSTART.
+Plans with an older array of rules must first be saved as a VEVENT in the website
+editor. Legacy plans without `schedule_rrules` continue to run at their stored
+elapsed-minute interval, starting one interval after setup.
+
+A per-page lock prevents overlapping runs, and missed occurrences are not
+replayed. Cron stores the schedule at setup; rerun setup after changing it in
+Robot News. Existing cron jobs keep their installed timing until then. Setup
+does not create a Robot News host schedule record.
 
 To stop a local cron schedule, from this directory run:
 

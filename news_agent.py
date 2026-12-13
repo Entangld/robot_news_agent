@@ -394,7 +394,7 @@ def plan_table(plan, color=False):
     rows = [
         ("Page ID", config["page_id"]),
         ("Reporter", config["bot_name"]),
-        ("Every (minutes)", str(config["frequency_minutes"])),
+        ("Schedule", (config["schedule_rrules"] if isinstance(config.get("schedule_rrules"), str) else "; ".join(config["schedule_rrules"])) if config.get("schedule_rrules") else f"Every {config['frequency_minutes']} minutes"),
         ("Timezone", config["timezone"]),
         ("Writing style", config["style_instructions"] or "(none)"),
     ]
@@ -479,7 +479,7 @@ def manage_plan(config, target_name, *, show=False, export_path=None, update_pat
         changes = json.loads(Path(settings_path).read_text(encoding="utf-8"), object_pairs_hook=unique_plan_fields)
         if not isinstance(changes, dict):
             raise ValueError("The news-plan JSON file must contain an object of plan settings.")
-        unknown = changes.keys() - {"page_id", "bot_name", "style_instructions", "topics", "frequency_minutes", "timezone"}
+        unknown = changes.keys() - {"page_id", "bot_name", "style_instructions", "topics", "frequency_minutes", "schedule_rrules", "timezone"}
         if unknown:
             raise ValueError("Unknown news-plan fields: " + ", ".join(sorted(unknown)) +
                              ". Submit the plan settings object, not the full API response.")

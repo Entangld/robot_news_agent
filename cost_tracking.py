@@ -19,6 +19,7 @@ def connect(path=DB_PATH):
     CREATE TABLE IF NOT EXISTS run_events(id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT NOT NULL, timestamp TEXT NOT NULL, level TEXT NOT NULL, message TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS run_events_by_run ON run_events(run_id,id);
     CREATE TABLE IF NOT EXISTS cron_jobs(id TEXT PRIMARY KEY, page_id TEXT NOT NULL, interval_minutes INTEGER NOT NULL, timezone TEXT NOT NULL, next_due REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS cron_schedules(job_id TEXT PRIMARY KEY, event TEXT NOT NULL, anchor REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS prices(provider TEXT, model TEXT, fetched_at TEXT, details TEXT NOT NULL, PRIMARY KEY(provider,model));
     CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY, started_at TEXT, status TEXT, published INTEGER, estimated_usd REAL, complete INTEGER);
     CREATE TABLE IF NOT EXISTS usage(id INTEGER PRIMARY KEY, run_id TEXT, provider TEXT, model TEXT, usage_json TEXT, price_json TEXT, estimated_usd REAL, note TEXT);
